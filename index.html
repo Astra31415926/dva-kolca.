@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Два кольца</title>
-<meta name="claude:search" content="Генератор клеточных автоматов на поле 100 на 100, где рождение и смерть клетки зависят и от ближних соседей, и от соседей через клетку. Поле закреплено на экране, рядом прокручивается колонка: поиск новых правил, посев (хаос, орнамент, слово, картинка), цвет, находки и примеры; тонкая настройка правила перфокартами и формулой свёрнута внизу. Можно рисовать на поле, сохранять находки, картинки и видео. Родственник «Жизни» Конвея с расширенной окрестностью.">
+<meta name="claude:search" content="Генератор клеточных автоматов на поле 100 на 100, где рождение и смерть клетки зависят и от ближних соседей, и от соседей через клетку. Поле закреплено на экране, рядом прокручивается колонка: поиск новых правил, посев (хаос, орнамент, слово, картинка), цвет, находки и примеры; тонкая настройка правила перфокартами и формулой свёрнута внизу. Режим «Баланс жизни» не даёт колонии вымереть или заполонить поле: правило само смягчается и ужесточается. Можно рисовать на поле, сохранять находки, картинки и видео. Родственник «Жизни» Конвея с расширенной окрестностью.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;500;600&family=Unbounded:wght@500;700&display=swap" rel="stylesheet">
@@ -139,6 +139,10 @@ claude-header.hd{display:flex;align-items:center;justify-content:space-between;g
 .card canvas{display:block;touch-action:none;cursor:pointer}
 @media (pointer:coarse){.card canvas{touch-action:pan-y}}
 .info{min-height:42px;font-size:14px;color:var(--mute);margin:8px 0 0}
+.gauge{display:block;width:100%;height:66px;border-radius:8px;background:#0a0b0d;margin-top:10px}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--mute);margin-top:6px}
+.legend i{display:inline-block;width:12px;height:8px;border-radius:2px;margin-right:6px;vertical-align:middle}
+#balBody.off{opacity:.45}
 #codeOut{font-size:14px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,16px);background:#2a2e37;color:var(--ink);padding:10px 16px;border-radius:10px;opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;z-index:30;max-width:calc(100% - 32px)}
 .toast.show{opacity:1;transform:translate(-50%,0)}
@@ -160,7 +164,7 @@ claude-header.hd{display:flex;align-items:center;justify-content:space-between;g
       <button id="saveFind" type="button" title="Сохранить это правило в находки">Сохранить</button>
       <label class="rng speed"><span>Скорость <b id="speedV">20</b></span><input id="speed" type="range" min="1" max="120" value="20"></label>
     </div>
-    <div class="status"><span>Шаг <b id="gen">0</b></span><span>Живых <b id="pop">0%</b></span><span id="rlab"></span></div>
+    <div class="status"><span>Шаг <b id="gen">0</b></span><span>Живых <b id="pop">0%</b></span><span id="balS"></span><span id="rlab"></span></div>
   </section>
 
   <aside class="side" aria-label="Пульт">
@@ -189,6 +193,27 @@ claude-header.hd{display:flex;align-items:center;justify-content:space-between;g
           </div>
           <p class="note">Поиск проверяет правила на том посеве, который выбран ниже: на хаосе или на орнаменте.</p>
         </details>
+      </div>
+    </details>
+
+    <details class="sec" open id="secBal">
+      <summary>Баланс жизни</summary>
+      <div class="in">
+        <label class="chk"><input type="checkbox" id="balOn" checked> Держать колонию живой</label>
+        <p class="note" style="margin-top:0">Клеток мало — правило смягчается, и рождаться легче. Слишком много — ужесточается, и легче умирать. Колония дышит и не вымирает.</p>
+        <canvas id="gauge" class="gauge" aria-label="График жизни колонии"></canvas>
+        <div class="legend"><span><i style="background:#e9edf2"></i>живые клетки</span><span><i style="background:rgba(78,224,138,.35)"></i>норма</span><span><i style="background:var(--acc)"></i>смягчено</span><span><i style="background:var(--r1)"></i>ужесточено</span></div>
+        <p class="note" id="balTxt"></p>
+        <div id="balBody">
+          <label class="rng"><span>Норма живых: от <b id="balLoV">3%</b></span><input id="balLo" type="range" min="1" max="50" value="3"></label>
+          <label class="rng"><span>Норма живых: до <b id="balHiV">45%</b></span><input id="balHi" type="range" min="5" max="95" value="45"></label>
+          <label class="rng"><span>Инерция — глубина дыхания <b id="balInV">50%</b></span><input id="balIn" type="range" min="0" max="100" value="50"></label>
+          <label class="rng"><span>Сила вмешательства <b id="balStV">80%</b></span><input id="balSt" type="range" min="0" max="100" value="80"></label>
+          <label class="chk"><input type="checkbox" id="balFr" checked> Не давать застывать</label>
+          <label class="chk"><input type="checkbox" id="balNz" checked> Гасить белый шум</label>
+          <label class="chk"><input type="checkbox" id="balSp" checked> Споры: оживлять почти пустое поле</label>
+          <p class="note">Симметричные орнаменты баланс не ломает: он вмешивается в них тоже симметрично.</p>
+        </div>
       </div>
     </details>
 
@@ -367,11 +392,17 @@ function decodeRule(code){
 
 /* ---------- движок ---------- */
 class Sim{
-  constructor(N,wrap){this.N=N;this.wrap=wrap;const T=N*N;this.cur=new Uint8Array(T+1);this.nxt=new Uint8Array(T+1);this.age=new Uint16Array(T);this.refr=new Uint8Array(T);this.trail=new Float32Array(T);this.gen=0;this.pop=0;this.changed=0;this.key='';this.ver=0;}
-  setRule(r){this.rule=r;const k=r.r1+r.r2+(this.wrap?'w':'b');if(k!==this.key){this.key=k;this.nb1=this.build(R1[r.r1]);this.nb2=this.build(R2[r.r2]);}}
+  constructor(N,wrap){this.N=N;this.wrap=wrap;const T=N*N;this.cur=new Uint8Array(T+1);this.nxt=new Uint8Array(T+1);this.age=new Uint16Array(T);this.refr=new Uint8Array(T);this.trail=new Float32Array(T);this.gen=0;this.pop=0;this.changed=0;this.key='';this.ver=0;this.bal=null;this.bd=0;this.ba=0;this.cl=1;this.tx=0;this.noisy=0;this.peak=0;this.sporeAt=-99;this.symm=0;}
+  setRule(r){this.rule=r;const k=r.r1+r.r2+(this.wrap?'w':'b');if(k!==this.key){this.key=k;this.nb1=this.build(R1[r.r1]);this.nb2=this.build(R2[r.r2]);}this.masks();}
+  masks(){
+    const r=this.rule,H=r.H,W=r.W;
+    const near=(T,val)=>{const o=new Uint8Array(H*W);for(let a=0;a<H;a++)for(let c=0;c<W;c++){const i=a*W+c;if(T[i]===val)continue;let f=0;for(let da=-1;da<=1&&!f;da++)for(let dc=-1;dc<=1;dc++){if(!da&&!dc)continue;const A=a+da,Cc=c+dc;if(A>=0&&Cc>=0&&A<H&&Cc<W&&T[A*W+Cc]===val){f=1;break;}}o[i]=f;}return o;};
+    this.bNear=near(r.B,1);this.bNear[0]=0;this.bEdge=near(r.B,0);this.sNear=near(r.S,1);this.sEdge=near(r.S,0);
+    const b2=new Uint8Array(H*W);for(let a=0;a<H;a++)for(let c=0;c<W;c++){const i=a*W+c;if(r.B[i]||this.bNear[i]||i===0)continue;let f=0;for(let da=-2;da<=2&&!f;da++)for(let dc=-2;dc<=2;dc++){const A=a+da,Cc=c+dc;if(A>=0&&Cc>=0&&A<H&&Cc<W&&r.B[A*W+Cc]){f=1;break;}}b2[i]=f;}this.bNear2=b2;
+  }
   setWrap(w){this.wrap=w;this.key='';this.setRule(this.rule);}
   build(offs){const N=this.N,T=N*N,K=offs.length,a=new Int32Array(T*K);for(let y=0;y<N;y++)for(let x=0;x<N;x++){const i=y*N+x;for(let k=0;k<K;k++){let nx=x+offs[k][0],ny=y+offs[k][1];if(this.wrap){nx=(nx+N)%N;ny=(ny+N)%N;a[i*K+k]=ny*N+nx;}else a[i*K+k]=(nx<0||ny<0||nx>=N||ny>=N)?T:ny*N+nx;}}return a;}
-  clear(){this.cur.fill(0);this.nxt.fill(0);this.age.fill(0);this.refr.fill(0);this.trail.fill(0);this.gen=0;this.pop=0;this.changed=0;this.ver++;}
+  clear(){this.cur.fill(0);this.nxt.fill(0);this.age.fill(0);this.refr.fill(0);this.trail.fill(0);this.gen=0;this.pop=0;this.changed=0;this.ver++;this.bd=0;this.ba=0;this.peak=0;this.sporeAt=-99;}
   set(i,v){this.cur[i]=v;this.age[i]=v?1:0;this.refr[i]=0;if(v)this.trail[i]=1;}
   count(){let p=0;const T=this.N*this.N;for(let i=0;i<T;i++)p+=this.cur[i];this.pop=p;this.ver++;return p;}
   seed(o,nonce){
@@ -382,6 +413,10 @@ class Sim{
   step(pa,pn,dec){
     const cur=this.cur,nxt=this.nxt,age=this.age,refr=this.refr,tr=this.trail,nb1=this.nb1,nb2=this.nb2,r=this.rule;
     const T=this.N*this.N,K1=r.K1,K2=r.K2,W=r.W,B=r.B,S=r.S,mA=r.maxAge,R=r.refr,part=pa<1;
+    const bal=this.bal&&this.bal.on?this.bal:null;let bP=0,bN=0,sP=0,sN=0,oK=0;
+    if(bal){const k=bal.st,bb=clamp(this.bd+this.ba,-1,1),sb=clamp(this.bd-this.ba,-1,1);bP=Math.max(0,bb)*k;bN=Math.max(0,-bb)*k;sP=Math.max(0,sb)*k;sN=Math.max(0,-sb)*k;oK=sN*.25;}
+    const mod=bP>0||bN>0||sP>0||sN>0,bNr=this.bNear,bNr2=this.bNear2,bEg=this.bEdge,sNr=this.sNear,sEg=this.sEdge,bP2=Math.max(0,bP-.5),N=this.N,sy=this.symm,gs=Math.imul(this.gen+1,2654435761)|0;
+    const rr=sy?(i,salt)=>{let x=i%N,y=(i/N)|0;if(sy>=2)x=Math.min(x,N-1-x);if(sy>=4)y=Math.min(y,N-1-y);if(sy>=8&&x>y){const t=x;x=y;y=t;}return hash3(x,y,gs+salt);}:()=>rnd();
     for(let i=0;i<T;i++){
       const a=cur[i];let v;
       if(part&&rnd()>pa)v=a;
@@ -391,8 +426,9 @@ class Sim{
         b=i*K2;
         for(let k=0;k<K2;k++)n2+=cur[nb2[b+k]];
         const ix=n1*W+n2;
-        if(a)v=(S[ix]&&!(mA>0&&age[i]>=mA))?1:0;
-        else v=(refr[i]===0&&B[ix])?1:0;
+        if(a){let s=S[ix];if(mod){if(s){if(sN>0&&sEg[ix]&&rr(i,11)<sN)s=0;else if(oK>0&&age[i]>6&&rr(i,23)<oK)s=0;}else if(sP>0&&sNr[ix]&&rr(i,37)<sP)s=1;}v=(s&&!(mA>0&&age[i]>=mA))?1:0;}
+        else if(refr[i]!==0)v=0;
+        else{let q=B[ix];if(mod){if(q){if(bN>0&&bEg[ix]&&rr(i,41)<bN)q=0;}else if(bP>0&&(bNr[ix]&&rr(i,53)<bP||bP2>0&&bNr2[ix]&&rr(i,67)<bP2))q=1;}v=q;}
       }
       if(pn>0&&rnd()<pn)v=1-v;
       nxt[i]=v;
@@ -406,6 +442,31 @@ class Sim{
       tr[i]=v?1:tr[i]*dec;
     }
     this.cur=nxt;this.nxt=cur;this.gen++;this.pop=pop;this.changed=ch;this.ver++;
+    if(bal)this.regulate(bal);
+  }
+  regulate(bal){
+    const T=this.N*this.N,d=this.pop/T,a=this.changed/T,g=.002+.06*(1-bal.inr),leak=1-g*.6;
+    if(d>this.peak)this.peak=d;
+    if(this.peak<.01){this.bd=0;this.ba=0;return;}
+    let e=0;if(d<bal.lo){if(this.peak>=bal.lo)e=Math.min(1,(bal.lo-d)/Math.max(bal.lo,.005));}else if(d>bal.hi)e=-Math.min(1,(d-bal.hi)/Math.max(.1,(1-bal.hi)*.5));
+    this.bd=e?clamp(this.bd+e*g*4,-1,1):this.bd*leak;
+    let ea=0;if(bal.fr&&this.pop>0&&this.changed<this.pop*.01)ea=1;else if(bal.nz&&a>.12){if((this.gen&3)===0){this.cl=this.measure().c;this.tx=this.texture();this.noisy=((this.tx>.985&&this.cl<1.3)||(this.tx>.97&&this.cl<.7))&&!this.isSym()?1:0;}if(this.noisy)ea=-1;}
+    this.ba=ea?clamp(this.ba+ea*g*2,-1,1):this.ba*leak;
+    if(bal.sp&&d<.004&&rnd()<.3)this.plantSpore();
+  }
+  isSym(){const N=this.N,c=this.cur;let eq=0;for(let j=0;j<240;j++){const x=Math.floor(rnd()*N),y=Math.floor(rnd()*N),v=c[y*N+x];if(c[y*N+N-1-x]===v&&c[(N-1-y)*N+x]===v)eq++;}return eq>=233;}
+  texture(){const N=this.N,c=this.cur,cnt=new Uint32Array(16);let al=0;
+    for(let y=0;y<N;y++){const y0=y*N,y1=((y+1)%N)*N;for(let x=0;x<N;x++){const x1=(x+1)%N;cnt[c[y0+x]|(c[y0+x1]<<1)|(c[y1+x]<<2)|(c[y1+x1]<<3)]++;al+=c[y0+x];}}
+    const T=N*N,d=al/T;if(d<=0||d>=1)return 0;let h4=0;for(let k=0;k<16;k++)if(cnt[k]){const q=cnt[k]/T;h4-=q*Math.log(q);}
+    return h4/(-4*(d*Math.log(d)+(1-d)*Math.log(1-d)));}
+  plantSpore(){
+    const N=this.N,T=N*N,sy=this.symm;let at=-1;
+    for(let j=0;j<24;j++){const i=Math.floor(rnd()*T);if(this.trail[i]>.03){at=i;break;}}
+    if(at<0)at=Math.floor(rnd()*T);
+    const x0=at%N,y0=(at/N)|0;
+    for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){if(rnd()<.5){let x=x0+dx,y=y0+dy;if(this.wrap){x=(x+N)%N;y=(y+N)%N;}else if(x<0||y<0||x>=N||y>=N)continue;
+      const pts=[[x,y]];if(sy>=2)pts.push([N-1-x,y]);if(sy>=4)pts.push([x,N-1-y],[N-1-x,N-1-y]);if(sy>=8)for(const [a,b] of pts.slice())pts.push([b,a]);for(const [a,b] of pts)this.set(b*N+a,1);}}
+    this.count();this.sporeAt=this.gen;
   }
   freq(){
     const r=this.rule,T=this.N*this.N,K1=r.K1,K2=r.K2,W=r.W,cur=this.cur,nb1=this.nb1,nb2=this.nb2,fB=new Uint32Array(r.B.length),fS=new Uint32Array(r.S.length);
@@ -486,10 +547,10 @@ const PRESETS=[
 function presetRule(p){if(p.code){const r=decodeRule(p.code);if(p.f)r.formula={...p.f};return r;}const r=makeRule(p.r[0],p.r[1]);applyFormula(r,p.f);r.formula={...p.f};return r;}
 
 /* ---------- состояние ---------- */
-const P={N:100,wrap:true,speed:20,env:{async:1,noise:0},col:{m:'trail',p:'rgb',k:6,cyc:false,grid:false,dec:.9},seed:{kind:'orn',dc:.3,dor:.95,s:.1,sym:8,word:'ЖИЗНЬ'},brush:{v:1,size:2,sym:1},f:{w1:1,w2:0,b0:3,b1:3,s0:2,s1:3,noVoid:true},thr:.5,imgInv:false,mutK:3};
+const P={N:100,wrap:true,speed:20,env:{async:1,noise:0},col:{m:'trail',p:'rgb',k:6,cyc:false,grid:false,dec:.9},seed:{kind:'orn',dc:.3,dor:.95,s:.1,sym:8,word:'ЖИЗНЬ'},brush:{v:1,size:2,sym:1},f:{w1:1,w2:0,b0:3,b1:3,s0:2,s1:3,noVoid:true},thr:.5,imgInv:false,mutK:3,bal:{on:true,lo:.03,hi:.45,inr:.5,st:.8,fr:true,nz:true,sp:true}};
 const coarse=matchMedia('(pointer:coarse)').matches;
 if(coarse)P.brush.v=-1;
-let rule=makeRule('M','Q'),ruleSource='table',curPreset=-1,label='',sim=new Sim(P.N,P.wrap);sim.setRule(rule);
+let rule=makeRule('M','Q'),ruleSource='table',curPreset=-1,label='',sim=new Sim(P.N,P.wrap);sim.setRule(rule);sim.bal=P.bal;
 let running=true,dirty=true,undoStack=[],freq=null,freqVer=-1,hover=null,imgSrc=null,seedNonce=RI(1,2e9);
 const secCards=$('secCards');
 
@@ -504,6 +565,24 @@ function draw(){
 }
 function drawStats(){const T=sim.N*sim.N;$('gen').textContent=sim.gen;$('pop').textContent=(sim.pop/T*100).toFixed(1)+'%';}
 function setLabel(t){label=t;$('rlab').textContent=t;}
+const GH=240,gHist=new Float32Array(GH*2);let gN=0,gI=0;
+function gaugePush(){const T=sim.N*sim.N;gHist[gI*2]=sim.pop/T;gHist[gI*2+1]=clamp(sim.bd,-1,1);gI=(gI+1)%GH;gN=Math.min(GH,gN+1);}
+function balWord(){
+  if(!P.bal.on)return'';if(sim.gen-sim.sporeAt<25)return'прорастают споры';
+  const d=sim.bd,a=sim.ba;if(Math.abs(d)>=Math.abs(a)&&Math.abs(d)>.08)return d>0?'рождаться легче':'умирать легче';
+  if(Math.abs(a)>.08)return a>0?'встряхивает застывшее':'гасит шум';return'норма';
+}
+function drawGauge(){
+  const w=balWord();$('balS').textContent=P.bal.on?`Баланс: ${w}`:'';$('balTxt').textContent=P.bal.on?`Сейчас: ${w}.`:'Баланс выключен: правило работает как есть.';
+  const cv=$('gauge');if(!$('secBal').open)return;const W=cv.clientWidth,Hh=cv.clientHeight;if(!W)return;const dpr=Math.min(2,devicePixelRatio||1);
+  if(cv.width!==Math.round(W*dpr)||cv.height!==Math.round(Hh*dpr)){cv.width=Math.round(W*dpr);cv.height=Math.round(Hh*dpr);}
+  const x=cv.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,Hh);
+  let mx=Math.max(P.bal.hi*1.15,.05);for(let j=0;j<gN;j++)mx=Math.max(mx,gHist[((gI-gN+j+GH)%GH)*2]*1.05);mx=Math.min(1,mx);
+  const top=4,bot=Hh-12,Y=v=>bot-(bot-top)*v/mx;
+  if(P.bal.on){x.fillStyle='rgba(78,224,138,.16)';const y1=Y(Math.min(P.bal.hi,mx)),y0=Y(P.bal.lo);x.fillRect(0,y1,W,y0-y1);}
+  for(let j=0;j<gN;j++){const b=gHist[((gI-gN+j+GH)%GH)*2+1];if(Math.abs(b)<.03)continue;x.fillStyle=b>0?`rgba(78,224,138,${Math.min(1,.25+Math.abs(b)).toFixed(2)})`:`rgba(255,143,90,${Math.min(1,.25+Math.abs(b)).toFixed(2)})`;x.fillRect(W*j/(GH-1),Hh-8,Math.max(1.5,W/GH+.5),6);}
+  x.strokeStyle='#e9edf2';x.lineWidth=1.6;x.beginPath();for(let j=0;j<gN;j++){const v=gHist[((gI-gN+j+GH)%GH)*2],X=W*j/(GH-1),Yv=Y(v);j?x.lineTo(X,Yv):x.moveTo(X,Yv);}x.stroke();
+}
 
 /* ---------- перфокарты ---------- */
 const cardB=$('cardB'),cardS=$('cardS');
@@ -603,6 +682,10 @@ const RANGES={
   noise:{g:()=>Math.round(P.env.noise*10000),s:v=>{P.env.noise=v/10000;saveStateSoon();},f:v=>v?(v/100).toFixed(2).replace('.',',')+'% клеток':'нет'},
   ck:{g:()=>P.col.k,s:v=>{P.col.k=v;dirty=true;saveStateSoon();},f:v=>v},
   dec:{g:()=>Math.round(P.col.dec*100),s:v=>{P.col.dec=v/100;saveStateSoon();},f:v=>(v/100).toFixed(2)},
+  balLo:{g:()=>Math.round(P.bal.lo*100),s:v=>{P.bal.lo=v/100;if(P.bal.hi<P.bal.lo+.02){P.bal.hi=Math.min(.95,P.bal.lo+.02);setRange('balHi',Math.round(P.bal.hi*100));}saveStateSoon();},f:v=>v+'%'},
+  balHi:{g:()=>Math.round(P.bal.hi*100),s:v=>{P.bal.hi=v/100;if(P.bal.lo>P.bal.hi-.02){P.bal.lo=Math.max(.01,P.bal.hi-.02);setRange('balLo',Math.round(P.bal.lo*100));}saveStateSoon();},f:v=>v+'%'},
+  balIn:{g:()=>Math.round(P.bal.inr*100),s:v=>{P.bal.inr=v/100;saveStateSoon();},f:v=>v+'%'},
+  balSt:{g:()=>Math.round(P.bal.st*100),s:v=>{P.bal.st=v/100;saveStateSoon();},f:v=>v+'%'},
   pngScale:{g:()=>+$('pngScale').value,s:()=>{},f:v=>`${v*P.N} px`},
   sCount:{g:()=>+$('sCount').value,s:()=>{},f:v=>v}
 };
@@ -621,7 +704,7 @@ const SEEDNOTE={chaos:'Клетки разбросаны по всему пол�
 const CNOTE={trail:'Клетки оставляют светящийся хвост, который гаснет.',age:'Цвет показывает, сколько клетка уже живёт.',alive:'Только живые клетки, без следов.'};
 const SEGS={
   brushMode:{g:()=>P.brush.v,s:v=>{P.brush.v=+v;view.classList.toggle('look',P.brush.v<0);}},
-  brushSym:{g:()=>P.brush.sym,s:v=>{P.brush.sym=+v;}},
+  brushSym:{g:()=>P.brush.sym,s:v=>{P.brush.sym=+v;syncSymm();}},
   ssym:{g:()=>P.seed.sym,s:v=>{P.seed.sym=+v;reseed();saveStateSoon();}},
   edges:{g:()=>P.wrap?1:0,s:v=>{P.wrap=v==='1';sim.setWrap(P.wrap);saveStateSoon();}},
   cmode:{g:()=>P.col.m,s:v=>{P.col.m=v;dirty=true;syncColorParts();saveStateSoon();}}
@@ -645,14 +728,17 @@ const palBox=$('pals');
 for(const k in PAL){const b=document.createElement('button');b.type='button';b.className='pal';b.dataset.v=k;const i=document.createElement('i');i.style.background=`linear-gradient(90deg,${PAL[k].s.join(',')})`;const t=document.createElement('span');t.textContent=PAL[k].t;b.append(i,t);b.onclick=()=>{P.col.p=k;syncPal();dirty=true;saveStateSoon();};palBox.append(b);}
 function syncPal(){for(const b of palBox.children)b.classList.toggle('on',b.dataset.v===P.col.p);const L=PAL[P.col.p].L;$('screen').style.background=`rgb(${L[0]},${L[1]},${L[2]})`;}
 $('ccyc').onchange=e=>{P.col.cyc=e.target.checked;dirty=true;saveStateSoon();};
+for(const [id,k] of [['balOn','on'],['balFr','fr'],['balNz','nz'],['balSp','sp']])$(id).onchange=e=>{P.bal[k]=e.target.checked;if(k==='on'){sim.bd=0;sim.ba=0;$('balBody').classList.toggle('off',!P.bal.on);}saveStateSoon();};
+function syncBal(){$('balOn').checked=P.bal.on;$('balFr').checked=P.bal.fr;$('balNz').checked=P.bal.nz;$('balSp').checked=P.bal.sp;$('balBody').classList.toggle('off',!P.bal.on);}
 $('cgrid').onchange=e=>{P.col.grid=e.target.checked;dirty=true;saveStateSoon();};
 $('imgInv').onchange=e=>{P.imgInv=e.target.checked;if(imgSrc&&P.seed.kind==='img')seedImage();};
-function syncAll(){syncRanges();for(const id in SEGS)syncSeg(id);syncPal();syncColorParts();syncSeedParts();$('ccyc').checked=P.col.cyc;$('cgrid').checked=P.col.grid;$('noVoid').checked=P.f.noVoid;$('word').value=P.seed.word;view.classList.toggle('look',P.brush.v<0);}
+function syncAll(){syncBal();syncRanges();for(const id in SEGS)syncSeg(id);syncPal();syncColorParts();syncSeedParts();$('ccyc').checked=P.col.cyc;$('cgrid').checked=P.col.grid;$('noVoid').checked=P.f.noVoid;$('word').value=P.seed.word;view.classList.toggle('look',P.brush.v<0);}
 
 /* ---------- посев и поле ---------- */
 function setRunning(b){running=b;$('play').textContent=b?'Пауза':'Пуск';}
+function syncSymm(){const k=P.seed.kind;sim.symm=k==='orn'?P.seed.sym:(k==='empty'&&P.brush.sym>1?P.brush.sym:0);}
 function reseed(){
-  const k=P.seed.kind;
+  const k=P.seed.kind;syncSymm();
   if(k==='chaos')sim.seed({d:P.seed.dc,s:1,sym:1},seedNonce);
   else if(k==='orn')sim.seed({d:P.seed.dor,s:P.seed.s,sym:P.seed.sym},seedNonce);
   else if(k==='word')seedWord();
@@ -660,10 +746,10 @@ function reseed(){
   else sim.clear();
   dirty=true;
 }
-function newSeed(){seedNonce=RI(1,2e9);reseed();}
+function newSeed(){seedNonce=RI(1,2e9);gN=0;reseed();}
 function clearField(){sim.clear();dirty=true;}
-function stepOnce(){setRunning(false);sim.step(P.env.async,P.env.noise,P.col.dec);dirty=true;}
-function setN(n){P.N=n;sim=new Sim(n,P.wrap);sim.setRule(rule);allocView();reseed();if(secCards.open){freq=sim.freq();drawCards();}setRange('pngScale',+$('pngScale').value);saveStateSoon();}
+function stepOnce(){setRunning(false);sim.step(P.env.async,P.env.noise,P.col.dec);gaugePush();dirty=true;}
+function setN(n){P.N=n;sim=new Sim(n,P.wrap);sim.bal=P.bal;sim.setRule(rule);allocView();reseed();if(secCards.open){freq=sim.freq();drawCards();}setRange('pngScale',+$('pngScale').value);saveStateSoon();}
 $('play').onclick=()=>setRunning(!running);
 $('stepBtn').onclick=stepOnce;
 $('reseed').onclick=()=>{newSeed();if(!running)setRunning(true);};
@@ -726,7 +812,7 @@ async function runSearch(){
   searching=true;$('searchBtn').textContent='Остановить поиск';const out=$('found');out.textContent='';
   const fam=$('sFam').value,kind=$('sKind').value,ring=$('sRing').value==='any'?null:$('sRing').value,want=+$('sCount').value;
   const center=P.seed.kind==='orn',sd=center?{d:P.seed.dor,s:Math.max(P.seed.s,.08),sym:P.seed.sym}:{d:P.seed.kind==='chaos'?P.seed.dc:.3,s:1,sym:1};
-  const ss=new Sim(72,true),N=72,T=N*N,col={...P.col};let tried=0,got=0;
+  const ss=new Sim(72,true),N=72,T=N*N,col={...P.col};ss.bal=P.bal.on?{...P.bal}:null;ss.symm=center?P.seed.sym:0;let tried=0,got=0;
   while(searching&&got<want&&tried<700){
     const r=candidate(fam,rule.r1,ring);tried++;ss.setRule(r);ss.seed(sd,RI(1,2e9));
     const steps=center?64:150;let dA=0,aA=0,n=0,dead=false;
@@ -765,6 +851,7 @@ function sanSeed(s,d){
 }
 function sanCol(c,d){return{m:['alive','age','trail'].includes(c&&c.m)?c.m:d.m,p:c&&Object.prototype.hasOwnProperty.call(PAL,c.p)?c.p:d.p,k:Math.round(num(c&&c.k,1,40,d.k)),cyc:!!(c&&c.cyc),grid:!!(c&&c.grid),dec:num(c&&c.dec,.5,.99,d.dec)};}
 function sanEnv(v,d){return{async:num(v&&v.async,.05,1,d.async),noise:num(v&&v.noise,0,.01,d.noise)};}
+function sanBal(b,d){if(!b||typeof b!=='object')return{...d};return{on:b.on!==false,lo:num(b.lo,.01,.5,d.lo),hi:num(b.hi,.05,.95,d.hi),inr:num(b.inr,0,1,d.inr),st:num(b.st,0,1,d.st),fr:b.fr!==false,nz:b.nz!==false,sp:b.sp!==false};}
 function sanF(f){if(!f||typeof f!=='object')return null;const o={};for(const k of ['w1','w2'])o[k]=num(f[k],-2,2,0);for(const k of ['b0','b1','s0','s1'])o[k]=num(f[k],-32,48,0);o.noVoid=f.noVoid!==false;return o;}
 function updateWhere(){$('findsWhere').textContent=db&&canWrite?'Находки хранятся в самой странице: они видны на всех ваших устройствах. Если поделитесь страницей, их увидят и другие.':db?'Находки автора страницы видны всем. Ваши сохраняются в этом браузере.':'Находки хранятся в этом браузере.';}
 function renderFinds(){
@@ -784,13 +871,13 @@ function renderFinds(){
 function loadFind(f){
   const r=typeof f.code==='string'?decodeRule(f.code):null;if(!r){toast('Код находки повреждён');return;}
   pushUndo();unmark();const g=sanF(f.f);if(g)r.formula=g;
-  P.seed=sanSeed(f.seed,P.seed);P.col=sanCol(f.col,P.col);P.env=sanEnv(f.env,P.env);
+  P.seed=sanSeed(f.seed,P.seed);P.col=sanCol(f.col,P.col);P.env=sanEnv(f.env,P.env);if(f.bal)Object.assign(P.bal,sanBal(f.bal,P.bal));
   setRule(r,g?'formula':'table');setLabel(`Находка «${String(f.name||'').slice(0,40)}»`);syncAll();newSeed();setRunning(true);
 }
 $('saveFind').onclick=async()=>{
   const now=new Date(),name=`${now.toLocaleDateString('ru-RU',{day:'2-digit',month:'2-digit'})}, ${now.toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'})}`;
   const seed={...P.seed};if(seed.kind==='img')seed.kind='chaos';
-  const doc={code:encodeRule(rule),name,seed,col:{...P.col},env:{...P.env},f:ruleSource==='formula'?{...P.f}:null,thumb:makeThumb(),t:Date.now()};
+  const doc={code:encodeRule(rule),name,seed,bal:{...P.bal},col:{...P.col},env:{...P.env},f:ruleSource==='formula'?{...P.f}:null,thumb:makeThumb(),t:Date.now()};
   if(db&&canWrite){try{await db.collection('finds').add(doc);toast('Сохранено в «Мои находки»');return;}catch(e){if(e&&e.code==='quota_exceeded'){toast('Место для находок закончилось, удалите старые');return;}}}
   localFinds.unshift({...doc,id:'L'+Date.now().toString(36)});saveLocal();renderFinds();toast('Сохранено в «Мои находки»');
 };
@@ -850,14 +937,15 @@ document.addEventListener('keydown',e=>{
   else if(e.code==='KeyR'&&!typing)$('reseed').click();
   else if(e.code==='KeyC'&&!typing)clearField();
 });
-function stateObj(){return{v:2,code:encodeRule(rule),src:ruleSource,f:P.f,seed:{...P.seed,kind:P.seed.kind==='img'?'chaos':P.seed.kind},col:P.col,env:P.env,N:P.N,wrap:P.wrap,speed:P.speed,preset:curPreset,label};}
+function stateObj(){return{v:3,bal:P.bal,code:encodeRule(rule),src:ruleSource,f:P.f,seed:{...P.seed,kind:P.seed.kind==='img'?'chaos':P.seed.kind},col:P.col,env:P.env,N:P.N,wrap:P.wrap,speed:P.speed,preset:curPreset,label};}
 let saveT=0;function saveStateSoon(){clearTimeout(saveT);saveT=setTimeout(()=>{try{localStorage.setItem('dk_state_v1',JSON.stringify(stateObj()));}catch(e){}},500);}
 function applyState(st){
   const r=st&&decodeRule(st.code);if(!r)return false;
   P.N=Math.round(num(st.N,40,200,100)/10)*10;P.wrap=st.wrap!==false;P.speed=Math.round(num(st.speed,1,120,20));
   P.seed=sanSeed(st.seed,P.seed);P.col=sanCol(st.col,P.col);P.env=sanEnv(st.env,P.env);
   const g=sanF(st.f);if(g)P.f=g;if(st.src==='formula'&&g)r.formula={...g};
-  sim=new Sim(P.N,P.wrap);allocView();curPreset=Number.isInteger(st.preset)&&st.preset>=0&&st.preset<PRESETS.length?st.preset:-1;
+  if(st.bal)Object.assign(P.bal,sanBal(st.bal,P.bal));
+  sim=new Sim(P.N,P.wrap);sim.bal=P.bal;allocView();curPreset=Number.isInteger(st.preset)&&st.preset>=0&&st.preset<PRESETS.length?st.preset:-1;
   rule=r;ruleSource=st.src==='formula'&&g?'formula':'table';syncFormula();onRuleChanged();markPreset();
   setLabel(typeof st.label==='string'?st.label.slice(0,60):(curPreset>=0?`Пример «${PRESETS[curPreset].n}»`:''));syncAll();newSeed();return true;
 }
@@ -866,8 +954,8 @@ function applyState(st){
 let lastT=performance.now(),acc=0;
 function frame(t){
   const dt=Math.min(200,t-lastT);lastT=t;let n=0;
-  if(running){acc+=dt*P.speed/1000;while(acc>=1&&n<10){sim.step(P.env.async,P.env.noise,P.col.dec);acc-=1;n++;}if(n>=10)acc=0;}
-  if(n||dirty){draw();drawStats();dirty=false;}
+  if(running){acc+=dt*P.speed/1000;while(acc>=1&&n<10){sim.step(P.env.async,P.env.noise,P.col.dec);gaugePush();acc-=1;n++;}if(n>=10)acc=0;}
+  if(n||dirty){draw();drawStats();drawGauge();dirty=false;}
   if(secCards.open&&sim.ver!==freqVer&&(!freq||t-(freq.t||0)>350)){freq=sim.freq();freq.t=t;freqVer=sim.ver;drawCards();if(hover)showInfo();}
   requestAnimationFrame(frame);
 }
@@ -883,7 +971,7 @@ function start(hot){
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(()=>{drawCards();fitScreen();if(P.seed.kind==='word')reseed();});
   requestAnimationFrame(frame);
 }
-window.__dk={Sim,decodeRule,encodeRule,makeRule,applyFormula,presetRule,PRESETS,thumbTo};
+window.__dk={Sim,decodeRule,encodeRule,makeRule,applyFormula,presetRule,PRESETS,thumbTo,candidate};
 try{const hot=window.claude&&window.claude.hot;if(hot&&typeof hot.ready==='function'){hot.ready(start);setTimeout(()=>start({}),1500);}else start((hot&&hot.data)||{});}catch(e){start({});}
 }
 </script>
